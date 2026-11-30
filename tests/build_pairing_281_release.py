@@ -1,10 +1,10 @@
-"""Deterministic extension-only 1.3.1 package; never includes licensed core candidates."""
+"""Build the current distributable extension with deterministic ZIP metadata."""
 from pathlib import Path
-import hashlib, json, zipfile
+import hashlib, json, re, zipfile
 
 root = Path(__file__).resolve().parents[1]
-target = root / 'releases' / 'magicsmtp-1.3.1.zip'
-assert "public $version = '1.3.1';" in (root / 'magicsmtp/MagicsmtpExt.php').read_text()
+version, = re.findall(r"public \$version = '([0-9]+\.[0-9]+\.[0-9]+)';", (root / 'magicsmtp/MagicsmtpExt.php').read_text())
+target = root / 'releases' / f'magicsmtp-{version}.zip'
 files = sorted(p for p in (root / 'magicsmtp').rglob('*') if p.is_file())
 hashes = {}
 with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out:

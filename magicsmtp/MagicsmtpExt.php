@@ -16,7 +16,7 @@ class MagicsmtpExt extends ExtensionInit
     public $description = 'Connects MailWizz to the Omni Knoweth Enterprise KumoMTA API, including webhook processing.';
 
     // Extension version
-    public $version = '1.3.1';
+    public $version = '1.3.2';
 
     // Minimum MailWizz version required
     public $minAppVersion = '2.7.3';
@@ -54,6 +54,8 @@ class MagicsmtpExt extends ExtensionInit
         (new MagicSmtpPolicyStore($db->getPdoInstance(), (string)$db->tablePrefix))->install();
         require_once dirname(__FILE__) . '/models/MagicSmtpConnectStore.php';
         (new MagicSmtpConnectStore($db->getPdoInstance(), (string)$db->tablePrefix))->install();
+        require_once __DIR__ . '/models/MagicSmtpBounceReconciliation.php';
+        MagicSmtpBounceReconciliation::install($db->getPdoInstance(), (string)$db->tablePrefix);
     }
 
     /**

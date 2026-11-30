@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2 - 2026-11-30
+
+- Show verified Kumo reconciliation batches on the customer's existing campaign bounce report. The report lists native MailWizz records and the reasons for reporting-only exceptions.
+- Scope each batch to its campaign and customer. Reimporting an identical batch is idempotent. Conflicting evidence is rejected. Recording a report does not dispatch callbacks, send messages or change subscriber status.
+- Provide a synthetic reconciliation on the same report for authorized demo accounts.
+
 ## 1.3.1 - 2026-11-06
 
 - Qualify a separate, exact-source MailWizz 2.8.1 policy scheduler profile for connection pairing; preserve the existing 2.7.3 readiness behavior.

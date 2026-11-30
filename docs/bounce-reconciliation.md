@@ -1,0 +1,11 @@
+# Campaign bounce reconciliation
+
+The standard customer campaign bounce report displays the latest completed Kumo audit for that campaign. Its time window describes the original sending events. MailWizz keeps its native bounce total. A separate figure counts Kumo terminal events that the receiver declined, with a breakdown by reason. A completed audit can include unsubscribed or blacklisted contacts and messages whose original delivery record could not be matched.
+
+Enable or update the extension to create the additive MySQL table. The operator verifies the original Kumo events, exact MailWizz delivery identities, signed receiver responses and native bounce rows before importing a batch. Run `php tools/import-bounce-reconciliation.php /path/to/mailwizz < verified-batch.json` on the MailWizz host. Supply the customer and campaign IDs, campaign UID, the manifest SHA-256, the original start and exclusive cutoff, verification time in UTC, the Kumo and native counts, and the exceptions keyed by original callback identity. The MySQL test provides a synthetic example. The table stores no email address, message subject or body. The web application only reads the summary.
+
+The tenant sees its own campaigns through the normal MailWizz login and permissions. Registered demo customers see a synthetic example on the same page. Native report filters and exports continue to use native bounce rows. The reporting-only figures describe the full audited batch. They are independent of the current filter.
+
+For verification, run the extension's delivery report tests and the reconciliation MySQL test against a disposable schema. Check the original campaign and a different customer for isolation. To roll back the display, restore the earlier report hook. Existing reconciliation rows can be retained for review.
+
+Version 1.3.2 passed checks on native MySQL for repeated imports, conflicting evidence, campaign ownership and invalid totals. An existing and a newly provisioned synthetic customer used the normal MailWizz login and bounce report. Both could filter and export their synthetic native rows, save separate column preferences and reload them. Each was denied the other customer's report. Expiry blocked both the report and CSV for signed-in sessions.

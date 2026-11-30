@@ -6,6 +6,11 @@ class MagicSmtpDeliveryReportClarity
 {
     public static function gridProperties(array $properties, $controller)
     {
+        if ($controller && $controller->getId() === 'campaign_reports' && $controller->getAction()
+            && $controller->getAction()->getId() === 'bounce') {
+            require_once __DIR__ . '/models/MagicSmtpBounceReconciliation.php';
+            return MagicSmtpBounceReconciliation::grid($properties);
+        }
         if (!$controller || $controller->getId() !== 'campaign_reports'
             || !$controller->getAction() || $controller->getAction()->getId() !== 'delivery'
             || empty($properties['dataProvider']) || empty($properties['columns'])) {
