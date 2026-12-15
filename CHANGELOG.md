@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3 - 2026-12-16
+
+- Recognize a retryable recovery slot refusal when Kumo returns JSON false for both acceptance and dispatch. Require explicit proof that dispatch never started, including with older integer zero acceptance responses.
+- Preserve longer cooldowns on missing or contradictory evidence. Existing worker eligibility checks, message identity, retry budget and quota checks still apply.
+
 ## 1.3.2 - 2026-11-30
 
 - Show verified Kumo reconciliation batches on the customer's existing campaign bounce report. The report lists native MailWizz records and the reasons for reporting-only exceptions.

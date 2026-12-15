@@ -57,7 +57,7 @@ namespace {
         clearFixtureCooldown(); verify($server->send($params) === []); verify(count($requests) === 2 && $server->usage === 0);
         foreach (['recovery_inflight'=>[2,4], 'memory_cutoff'=>[60,70], 'recovery_rate_limited'=>[60,70], 'unknown'=>[60,70]] as $reason=>$bounds) {
             clearFixtureCooldown(); $cli = true;
-            $responseBody = ['retryable'=>true,'retryAfter'=>2,'error'=>'memory_admission_limited','reason'=>$reason];
+            $responseBody = ['retryable'=>true,'retryAfter'=>2,'error'=>'memory_admission_limited','reason'=>$reason,'accepted'=>false,'DispatchAttempted'=>false];
             $start = time();
             try { $server->send($params); throw new \RuntimeException('must_throw'); } catch (\Exception $e) { verify($e->getCode() === 99); }
             $state = json_decode(file_get_contents(glob($runtime . '/*')[0]), true);

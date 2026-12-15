@@ -25,7 +25,15 @@ final class MagicSmtpCooldown
             && ($response['error'] ?? null) === 'memory_admission_limited'
             && ($response['reason'] ?? null) === 'recovery_inflight'
             && ($response['retryable'] ?? null) === true
-            && (!array_key_exists('accepted', $response) || $response['accepted'] === 0);
+            // Kumo emits JSON false. A legacy zero is safe only with the
+            // same explicit pre-dispatch proof. Never guess from a 429.
+            && ($response['DispatchAttempted'] ?? null) === false
+            && in_array($response['accepted'] ?? null, [false, 0], true)
+            && (!array_key_exists('Admitted', $response) || $response['Admitted'] === false)
+            && (!array_key_exists('success', $response) || $response['success'] === false)
+            && (!array_key_exists('ok', $response) || $response['ok'] === false)
+            && (!array_key_exists('successCount', $response) || $response['successCount'] === 0)
+            && (!array_key_exists('success_count', $response) || $response['success_count'] === 0);
     }
 
     public function defer(string $header, $body, ?array $response = null, int $status = 0): int

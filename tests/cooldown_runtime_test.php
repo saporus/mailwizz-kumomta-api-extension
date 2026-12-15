@@ -13,7 +13,20 @@ try {
     check($b->defer('60', null) === 120); $now += 121; check($a->remaining() === 0);
     check($a->defer(gmdate('D, d M Y H:i:s \G\M\T', $now + 180), 60) === 180);
     $now += 181; check($a->defer('invalid', -1) === 60); $now += 61;
-    $busy = ['error'=>'memory_admission_limited', 'reason'=>'recovery_inflight', 'retryable'=>true];
+    $busy = ['error'=>'memory_admission_limited', 'reason'=>'recovery_inflight', 'retryable'=>true, 'accepted'=>false, 'DispatchAttempted'=>false];
+    check(MagicSmtpCooldown::isRecoveryRefusal($busy, 429));
+    check(MagicSmtpCooldown::isRecoveryRefusal(['accepted'=>0] + $busy, 429));
+    foreach (array_keys($busy) as $key) {
+        $missing = $busy;
+        unset($missing[$key]);
+        check(!MagicSmtpCooldown::isRecoveryRefusal($missing, 429));
+    }
+    foreach (['accepted'=>[1,true,'0','false',null,[],0.0], 'DispatchAttempted'=>[true,0,null,'false'], 'Admitted'=>[true,null,'false',0]] as $field=>$values) {
+        foreach ($values as $value) check(!MagicSmtpCooldown::isRecoveryRefusal([$field=>$value] + $busy, 429));
+    }
+    foreach (['success','ok','successCount','success_count'] as $field) {
+        check(!MagicSmtpCooldown::isRecoveryRefusal([$field=>1] + $busy, 429));
+    }
     check($a->defer('2', 2, $busy, 429) === 2); check($b->remaining() === 2);
     $now += 3; check($a->remaining() === 0);
     check($a->defer('120', 2, $busy, 429) === 120);

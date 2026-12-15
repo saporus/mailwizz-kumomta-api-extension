@@ -64,7 +64,8 @@ namespace {
         $GLOBALS['requests'] = []; $GLOBALS['responses'] = []; $GLOBALS['sleeps'] = 0; $GLOBALS['filters'] = 0; $GLOBALS['onSleep'] = null; $GLOBALS['cli'] = true; $GLOBALS['removeIdentity'] = false;
         $server = new TestServer(); $server->guard = static function () {}; $server->setShortRetryGuard($server->guard); return $server;
     }
-    function busy($change = [], $status = 429, $header = '2') { return new \GuzzleHttp\Exception\RequestException(new FixtureResponse($status, array_merge(['error'=>'memory_admission_limited', 'reason'=>'recovery_inflight', 'retryable'=>true, 'retryAfter'=>2], $change), $header)); }
+    function refusal(): array { return ['error'=>'memory_admission_limited', 'reason'=>'recovery_inflight', 'retryable'=>true, 'retryAfter'=>2, 'accepted'=>false, 'DispatchAttempted'=>false]; }
+    function busy($change = [], $status = 429, $header = '2') { return new \GuzzleHttp\Exception\RequestException(new FixtureResponse($status, array_merge(refusal(), $change), $header)); }
     function check($v, $name) { if (!$v) throw new \RuntimeException($name); echo "PASS $name\n"; }
     function expectCode($server, $params, $code) { try { $server->send($params); } catch (\Exception $e) { check($e->getCode() === $code, 'safe worker code ' . $code); return; } throw new \RuntimeException('Expected exception'); }
     $params = ['from'=>'sender@fixture.invalid','to'=>'recipient@fixture.invalid','subject'=>'Synthetic','body'=>'Synthetic','campaignUid'=>'campaign-test','subscriberUid'=>'subscriber-test'];
@@ -74,11 +75,11 @@ namespace {
         check($requests[0] === $requests[1] && $server->mailer->compiled === 1 && $filters === 1 && $server->usage === 1, 'exact MIME recipient key credentials and hooks preserved; usage once');
         $server = resetFixture(); $responses=[busy(),null]; $onSleep=static function()use($server){$server->hostname='https://changed.invalid';$server->password='changed-synthetic-key';}; $server->send($params);
         check($requests[0]===$requests[1],'endpoint and credentials stay frozen even if the server object changes during wait');
-        $server = resetFixture(); cooldown()->defer('2', 2, ['error'=>'memory_admission_limited','reason'=>'recovery_inflight','retryable'=>true],429); $responses=[null]; $server->send($params);
+        $server = resetFixture(); cooldown()->defer('2', 2, refusal(),429); $responses=[null]; $server->send($params);
         check($sleeps === 2 && count($requests) === 1, 'sibling waits for proven short shared cooldown before first request');
         $server = resetFixture(); $responses=array_fill(0,4,busy()); expectCode($server,$params,99);
         check(count($requests) === 4 && $sleeps === 6 && $server->usage === 0, 'at most three retries then code99 without false success');
-        foreach ([busy(['reason'=>'memory_cutoff']),busy(['reason'=>'recovery_rate_limited']),busy(['reason'=>'unknown']),busy(['retryable'=>1]),busy(['accepted'=>1]),busy([],503),busy([],429,'60'),'timeout'] as $failure) {
+        foreach ([busy(['reason'=>'memory_cutoff']),busy(['reason'=>'recovery_rate_limited']),busy(['reason'=>'unknown']),busy(['retryable'=>1]),busy(['accepted'=>1]),busy(['accepted'=>true]),busy(['accepted'=>'false']),busy(['DispatchAttempted'=>true]),busy(['DispatchAttempted'=>null]),busy(['Admitted'=>true]),busy(['retryAfter'=>60]),busy([],503),busy([],429,'60'),'timeout'] as $failure) {
             $server=resetFixture(); $responses=[$failure]; expectCode($server,$params,99); check(count($requests)===1 && $sleeps===0, 'long unknown accepted contradictory and ambiguous failures are never retried');
         }
         $server=resetFixture(); $responses=[busy(),'timeout']; expectCode($server,$params,99); check(count($requests)===2 && $sleeps===2, 'timeout after refusal is never followed by another request');
@@ -100,7 +101,7 @@ namespace {
         $server=resetFixture(); $cli=false; $responses=[busy()]; check($server->send($params)===[] && count($requests)===1 && !$sleeps,'interactive sends never enter worker wait');
         $server=resetFixture(); $removeIdentity=true; $responses=[busy()]; expectCode($server,$params,99); check(count($requests)===1 && !$sleeps,'hook removing recipient identity cannot enable unkeyed retry');
         $server=resetFixture(); unset($params['subscriberUid']); $responses=[busy()]; expectCode($server,$params,99); check(count($requests)===1 && !$sleeps,'missing stable recipient identity cannot enable retry');
-        $server=resetFixture(); $busy=['error'=>'memory_admission_limited','reason'=>'recovery_inflight','retryable'=>true]; cooldown('existing-demo-isolated')->defer('2',2,$busy,429);
+        $server=resetFixture(); cooldown('existing-demo-isolated')->defer('2',2,refusal(),429);
         check(cooldown('new-demo-isolated')->remaining()===0 && cooldown()->remaining()===0,'synthetic existing new demo and normal tenant cooldown isolation');
         echo "PASS all HTTP is synthetic; no demo account or production state changed\n";
     } finally { foreach(glob($runtime.'/*') as $p) unlink($p); rmdir($runtime); }
