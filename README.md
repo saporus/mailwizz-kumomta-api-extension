@@ -4,6 +4,18 @@ This MailWizz extension submits campaign messages directly to the Omni Knoweth E
 
 The repository is public so MailWizz operators can inspect the extension before installing it.
 
+## Version 1.3.5
+
+See the [operator setup and verification guide](docs/sender-cooldown-reconciliation.md) for the optional reset checker and its systemd templates.
+
+Delay messages show the local cooldown deadline separately from the original Kumo sender-budget reset estimate. A local refusal stops the attempt before submission. No test email is automatically resent.
+
+A separate operator job can check an eligible pre-dispatch budget refusal every ten seconds while the marker remains active. Install `tools/MagicSmtpBudgetProbe.php` and `tools/reconcile-sender-cooldowns.php` together outside the document root. They are CLI-only files distributed separately from the extension ZIP. The helper makes no network request on its own. The job must use the matching authorized read-only Kumo endpoint. Without the job, existing cooldowns continue to expire normally.
+
+Only a fresh positive check for a matching later administrative reset with available capacity can release a marked hold early. The helper holds no file lock during that check. A replaced or updated marker, a different active reason, an unconfirmed check or an older notice without the Kumo timestamp cannot authorize release. A later send still goes through all normal policy, quota, suppression and duplicate checks.
+
+For rollback, stop the separate job first and restore the reviewed matching package or the backed-up helper for a helper-only installation. Keep the marker files, previous readiness receipts and usage records. The Web API delivery model is unchanged from 1.3.4.
+
 ## Enterprise platform requirement
 
 This is **not** a standalone connector for a standard KumoMTA installation. It requires:
@@ -66,7 +78,7 @@ Customer create submission and subsequent saved update-form rendering were verif
 No SaaS demo resources, credentials, migration, or production-execution permissions are changed. Synthetic tests do not use real API keys or send email. Existing and new tenant demo workspace integration was not rerun for this standalone MailWizz-only correction; those platform boundaries remain unchanged.
 
 1. Back up your MailWizz files and database.
-2. Download the current [magicsmtp-1.3.1.zip](releases/magicsmtp-1.3.1.zip) and verify its [SHA-256 manifest](releases/magicsmtp-1.3.1.manifest.json).
+2. Download the current [magicsmtp-1.3.5.zip](releases/magicsmtp-1.3.5.zip) and verify its [SHA-256 manifest](releases/magicsmtp-1.3.5.manifest.json).
 3. In MailWizz, open **Backend > Extend > Extensions**.
 4. Upload the release ZIP and enable **Magic SMTP Web API Delivery Server**.
 5. Create a delivery server of type **Magic SMTP Web API**.
@@ -98,7 +110,7 @@ This release packages the later retry and delivery-report fixes together. Upgrad
 
 Since 1.3.4, an explicit sender budget refusal shows its expected UTC reset when Kumo provides a delay consistent with a budget boundary. The same reason is available from a shared cooldown. A shorter local wait does not restore sender capacity. An interactive attempt stopped locally is never automatically sent by the cooldown. Existing state without a reason shows a local wait. Unknown or ambiguous responses cannot establish a successful send or a reset time.
 
-`Retry-After` seconds or HTTP-date and the JSON retry delay are honored with a 900-second base cap and up to 10 seconds jitter. Memory pressure, minute-budget exhaustion and unknown errors keep a 60-second minimum. In 1.3.3 the two-second minimum with up to two seconds of jitter requires HTTP 429, `error=memory_admission_limited`, `reason=recovery_inflight`, boolean `retryable=true`, boolean `DispatchAttempted=false` and `accepted=false` or integer zero. Missing evidence or a contradictory success signal keeps the longer pause. The server’s admission and ISP limits still apply.
+`Retry-After` seconds or HTTP-date and the JSON retry delay are honored with a 900-second base cap and up to 10 seconds jitter. Memory pressure, minute-budget exhaustion and unknown errors keep a 60-second minimum. In 1.3.3 the two-second minimum with up to two seconds of jitter requires HTTP 429, `error=memory_admission_limited`, `reason=recovery_inflight`, boolean `retryable=true`, boolean `DispatchAttempted=false` and `accepted=false` or integer zero. Missing evidence or a contradictory success signal keeps the longer pause. The serverâ€™s admission and ISP limits still apply.
 
 Campaign workers retain exception code 99 and the recipient stays retryable through the required MailWizz bridge. Interactive forms receive a temporary-delay log and an empty send result instead of the campaign exception; no successful send is fabricated. No worker sleeps during cooldown. Corrupt or unavailable cooldown storage prevents submission.
 

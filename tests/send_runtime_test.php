@@ -305,7 +305,12 @@ namespace {
         $retryException = $e;
     }
     $checks['retryable HTTP 503 propagates code 99'] = $retryException instanceof \Exception && $retryException->getCode() === 99;
-    $checks['retryable failure retains a useful message'] = $retryException instanceof \Exception && strpos($retryException->getMessage(), 'inject_rejected') !== false;
+    // Upstream free text is private. Verify the safe form, HTTP status and retry contract instead.
+    $checks['retryable failure keeps a safe status and local deadline'] = $retryException instanceof \Exception
+        && strpos($retryException->getMessage(), 'Kumo is temporarily unavailable (HTTP 503)') !== false
+        && strpos($retryException->getMessage(), 'Local cooldown ends at ') !== false
+        && strpos($retryException->getMessage(), 'Campaign recipients remain queued.') !== false
+        && strpos($retryException->getMessage(), 'inject_rejected') === false;
 
     foreach (glob($runtime . '/*') as $file) unlink($file);
     \GuzzleHttp\Client::$mode = 'permanent-400';

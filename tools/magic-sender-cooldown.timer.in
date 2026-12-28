@@ -1,0 +1,11 @@
+[Unit]
+Description=Reconcile eligible MailWizz sender cooldowns with Kumo
+
+[Timer]
+OnActiveSec=2s
+OnUnitInactiveSec=10s
+AccuracySec=1s
+Unit=magic-sender-cooldown.service
+
+[Install]
+WantedBy=timers.target

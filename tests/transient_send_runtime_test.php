@@ -69,14 +69,18 @@ namespace {
         clearFixtureCooldown(); $cli = false; $before = count($requests);
         $next = (intdiv(time(), 86400) + 1) * 86400;
         $responseBody = ['error'=>'sender_budget_exhausted','accepted'=>false,'retryable'=>true,
-            'DispatchAttempted'=>false,'retryAfter'=>$next-time(),'detail'=>'private-body'];
+            'DispatchAttempted'=>false,'retryAfter'=>$next-time(),'senderBudgetCheckedAt'=>time()*1000,'detail'=>'private-body'];
         verify($server->send($params) === []);
         $line = end($server->mailer->logs);
         verify(strpos($line,'Sender budget exhausted') !== false && strpos($line,gmdate('d M Y H:i', $next).' UTC') !== false);
         verify(strpos($line, 'did not accept') !== false && strpos($line, 'private-body') === false);
+        $state=json_decode(file_get_contents(glob($runtime . '/*')[0]),true);
+        verify($state['notice']['sender_budget_checked_at']===$responseBody['senderBudgetCheckedAt']);
+        verify(strpos($line,'Local cooldown ends at '.gmdate('d M Y H:i:s',$state['until']).' UTC')!==false);
         $second = new DeliveryServerMagicSmtpWebApi();
         verify($second->send($params) === []);
         $line = end($second->mailer->logs);
+        verify(strpos($line,'Local cooldown ends at '.gmdate('d M Y H:i:s',$state['until']).' UTC')!==false);
         verify(strpos($line,gmdate('d M Y H:i', $next).' UTC') !== false && strpos($line,'before submission') !== false);
         $cli = true;
         try { $second->send($params); throw new \RuntimeException('must_throw'); }

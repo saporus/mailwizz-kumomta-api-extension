@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.5 - 2026-12-28
+
+- Display the actual local wait deadline separately from Kumo’s expected reset.
+- Add optional CLI reconciliation for an explicit sender-budget refusal after a verified administrative reset. Preserve legacy waits, overlapping non-budget holds and newer observations. The delivery model, retry eligibility and idempotency contract are unchanged.
+- Install the operator probe and reconciliation command separately from the extension ZIP. Neither form nor campaign submissions invoke the probe.
+
 ## 1.3.4 - 2026-12-28
 
 - Show the sender budget refusal and its expected UTC reset on both the first failure and a later shared cooldown. Distinguish a local hold from a Kumo response.

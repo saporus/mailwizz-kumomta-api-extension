@@ -1,0 +1,28 @@
+[Unit]
+Description=Check confirmed Kumo sender budget resets for MailWizz
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@TOOLS@
+ExecStart=@PHP@ -d opcache.enable_cli=0 -d allow_url_fopen=0 -d disable_functions=mail,exec,passthru,shell_exec,system,proc_open,popen,fsockopen,pfsockopen,pcntl_exec @TOOLS@/reconcile-sender-cooldowns.php @ROOT@
+TimeoutStartSec=25s
+TimeoutStopSec=5s
+UMask=0077
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@ROOT@/apps/common/runtime
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+StandardOutput=journal
+StandardError=journal
