@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 - 2026-12-28
+
+- Show the sender budget refusal and its expected UTC reset on both the first failure and a later shared cooldown. Distinguish a local hold from a Kumo response.
+- Preserve code 99, the retry schedule, worker eligibility checks and request identity. Keep credentials and raw response data out of the notice.
+
 ## 1.3.3 - 2026-12-16
 
 - Recognize a retryable recovery slot refusal when Kumo returns JSON false for both acceptance and dispatch. Require explicit proof that dispatch never started, including with older integer zero acceptance responses.

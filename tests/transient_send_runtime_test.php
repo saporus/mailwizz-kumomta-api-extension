@@ -65,6 +65,24 @@ namespace {
             verify($server->usage === 0);
         }
         unset($responseBody);
+        // Exercise the form on a fresh refusal and as a second reader. Neither case sends real mail.
+        clearFixtureCooldown(); $cli = false; $before = count($requests);
+        $next = (intdiv(time(), 86400) + 1) * 86400;
+        $responseBody = ['error'=>'sender_budget_exhausted','accepted'=>false,'retryable'=>true,
+            'DispatchAttempted'=>false,'retryAfter'=>$next-time(),'detail'=>'private-body'];
+        verify($server->send($params) === []);
+        $line = end($server->mailer->logs);
+        verify(strpos($line,'Sender budget exhausted') !== false && strpos($line,gmdate('d M Y H:i', $next).' UTC') !== false);
+        verify(strpos($line, 'did not accept') !== false && strpos($line, 'private-body') === false);
+        $second = new DeliveryServerMagicSmtpWebApi();
+        verify($second->send($params) === []);
+        $line = end($second->mailer->logs);
+        verify(strpos($line,gmdate('d M Y H:i', $next).' UTC') !== false && strpos($line,'before submission') !== false);
+        $cli = true;
+        try { $second->send($params); throw new \RuntimeException('must_throw'); }
+        catch (\Exception $e) { verify($e->getCode()===99 && strpos($e->getMessage(), 'remain queued')!==false); }
+        verify(count($requests)===$before+1 && $server->usage===0 && $second->usage===0);
+        unset($responseBody);
         clearFixtureCooldown(); $cli = true; $mode = 'connect';
         try { $server->send($params); throw new \RuntimeException('must_throw'); } catch (\Exception $e) { verify($e->getCode() === 99); }
         clearFixtureCooldown(); $mode = 'success'; verify($server->send($params)['message_id'] === 'fixture@fixture.invalid');

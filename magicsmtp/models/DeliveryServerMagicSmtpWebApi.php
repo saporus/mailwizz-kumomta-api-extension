@@ -372,6 +372,15 @@ class DeliveryServerMagicSmtpWebApi extends DeliveryServer
         return [];
     }
 
+    private function admissionDelayMessage(MagicSmtpCooldown $cooldown, int $wait, bool $local): string
+    {
+        // Older PHP workers may still have the prior helper during a rolling update.
+        if (method_exists($cooldown, 'delayMessage')) {
+            return $cooldown->delayMessage($wait, is_cli(), $local);
+        }
+        return 'Sending is temporarily delayed. The reset time is unavailable.';
+    }
+
     public function send(array $params = []): array
     {
         $cooldown = $this->createCooldown();
@@ -381,7 +390,7 @@ class DeliveryServerMagicSmtpWebApi extends DeliveryServer
         catch (Throwable $e) { return $this->temporaryAdmissionFailure('Temporary sending delay: retry coordination is unavailable. Please try again in one minute.'); }
         if ($wait > 0) {
             if (!$retry || !$retry->wait($cooldown)) {
-                return $this->temporaryAdmissionFailure(sprintf('Sending is temporarily delayed. Retry in %d seconds; campaign recipients remain queued.', $wait));
+                return $this->temporaryAdmissionFailure($this->admissionDelayMessage($cooldown, $wait, true));
             }
         }
 
@@ -496,16 +505,13 @@ class DeliveryServerMagicSmtpWebApi extends DeliveryServer
             $transientStatus = $statusCode === 0 || in_array($statusCode, [408, 425, 429], true) || $statusCode >= 500;
 
             if ($explicitRetryable || $transientStatus) {
-                $detail = is_array($responseData)
-                    ? (string)($responseData['error'] ?? $responseData['detail'] ?? $e->getMessage())
-                    : $e->getMessage();
                 try {
-                    $wait = $cooldown->defer($response ? $response->getHeaderLine('Retry-After') : '', is_array($responseData) ? ($responseData['retryAfter'] ?? null) : null, is_array($responseData) ? $responseData : null, $statusCode);
+                    $wait = $cooldown->defer($response ? $response->getHeaderLine('Retry-After') : '', is_array($responseData) ? ($responseData['retryAfter'] ?? null) : null, is_array($responseData) ? $responseData : null, $statusCode, $response ? $response->getHeaderLine('Date') : '');
                 } catch (Throwable $failure) { $wait = 60; }
                 // A final HTTP failure may arrive after a pause during the request.
                 // Preserve native pause handling even when no further retry is allowed.
                 if ($retry) $retry->checkEligibility();
-                return $this->temporaryAdmissionFailure(sprintf('Sending is temporarily delayed (HTTP %d: %s). Retry in %d seconds; campaign recipients remain queued.', $statusCode, $detail, $wait));
+                return $this->temporaryAdmissionFailure($this->admissionDelayMessage($cooldown, $wait, false));
             }
 
             $this->getMailer()->addLog($e->getMessage());

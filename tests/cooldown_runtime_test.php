@@ -42,5 +42,47 @@ try {
     check($jittered->defer('2', 2, $busy, 429) === 4); $now += 5;
     check($a->defer('999999', 999999) === 900);
     foreach (glob($dir . '/*') as $p) check(strpos(file_get_contents($p), 'synthetic-key') === false);
+    // A long budget refusal carries a separate upstream reset through the 900s local cap.
+    $now = strtotime('2027-01-20 10:49:08 UTC');
+    $daily = ['error'=>'sender_budget_exhausted', 'accepted'=>false, 'retryable'=>true,
+        'DispatchAttempted'=>false, 'detail'=>'secret-response-body'];
+    $wait = $a->defer('47452', 47452, $daily, 429, gmdate(DATE_RFC7231, $now));
+    check($wait === 900);
+    $first = $a->delayMessage($wait, false, false);
+    check(strpos($first, 'Sender budget exhausted (HTTP 429)') !== false);
+    check(strpos($first, '21 Jan 2027 00:00 UTC') !== false);
+    check(strpos($first, 'Kumo did not accept') !== false);
+    check(strpos($first, 'secret-response-body') === false);
+    $now += 660;
+    check($a->defer('2', 2, $busy, 429) === 240);
+    check($b->remaining() === 240);
+    $saved = $b->delayMessage(240, false, true);
+    check(strpos($saved, '21 Jan 2027 00:00 UTC') !== false && strpos($saved, 'before submission') !== false);
+    check(strpos($saved, '240') === false && strpos($saved, 'remain queued') === false);
+    check(strpos($b->delayMessage(240, true, true), 'remain queued') !== false);
+    check($other->remaining() === 0 && strpos($other->delayMessage(0, false, true), 'exhausted') === false);
+    foreach (glob($dir . '/*') as $file) check(strpos(file_get_contents($file), 'secret-response-body') === false);
+    $now += 241;
+    check($b->remaining() === 0 && strpos($b->delayMessage(0,false,true), 'exhausted') === false);
+    $now = strtotime('2027-01-20 11:58:00 UTC');
+    $a->defer('', 121, $daily, 429);
+    check(strpos($a->delayMessage(121, false, false), '20 Jan 2027 12:00 UTC') !== false);
+    $now += 130;
+    $a->defer('', 500, $daily, 429);
+    check(strpos($a->delayMessage(500, false, false), 'Kumo retry time') !== false);
+    check(strpos($a->delayMessage(500, false, false), 'Expected reset') === false);
+    $now += 501;
+    $a->defer('', null, $daily, 429);
+    check(strpos($a->delayMessage(60, false, false), 'No confirmed future reset') !== false);
+    $now += 61;
+    $a->defer('', 180, ['DispatchAttempted'=>true]+$daily, 429);
+    check(strpos($a->delayMessage(180, false, false), 'did not accept') === false);
+    $now += 181;
+    $a->defer('', 60, ['reason'=>'fresh_bounce_reporting_unavailable']+$busy, 503);
+    check($b->remaining() === 60 && strpos($b->delayMessage(60, false, true), 'Bounce reporting is unavailable') !== false);
+    $legacyFile = $dir . '/magicsmtp-cooldown-' . hash('sha256', "https://fixture.invalid\0synthetic-key") . '.json';
+    file_put_contents($legacyFile, json_encode(['until'=>$now+15]));
+    check($a->remaining() === 15 && strpos($a->delayMessage(15, false, true), 'earlier reason is unavailable') !== false);
+    $now += 16;
     echo "PASS shared cooldown, tenant isolation, retry header/date/body, floor/cap, expiry and secret-free storage\n";
 } finally { foreach (glob($dir . '/*') as $p) unlink($p); rmdir($dir); }
